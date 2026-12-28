@@ -40,6 +40,11 @@ _MONTHS = {
     ),
 }
 
+_WEEKDAYS = {
+    "it": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
+    "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+}
+
 MESSAGES: dict[str, dict[str, str]] = {
     "it": {
         "digest_title": "{title} del {day}",
@@ -58,6 +63,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "feed_link": "Feed Atom",
         "generated": "Generato il {day} alle {time}",
         "exploration_badge": "esplorazione",
+        "front_page": "Prima pagina",
+        "tagline": "Le letture del giorno, scelte per te",
+        "why": "Perché leggerlo",
+        "older_edition": "Edizione precedente",
+        "newer_edition": "Edizione successiva",
+        "recent_editions": "Edizioni recenti",
+        "full_archive": "Tutto l'archivio",
+        "archive_intro": "Edizioni pubblicate: {count}",
+        "article_count": "{count} articoli",
+        "article_count_one": "1 articolo",
     },
     "en": {
         "digest_title": "{title} for {day}",
@@ -76,6 +91,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "feed_link": "Atom feed",
         "generated": "Generated on {day} at {time}",
         "exploration_badge": "exploration",
+        "front_page": "Front page",
+        "tagline": "The day's reading, picked for you",
+        "why": "Why read it",
+        "older_edition": "Previous edition",
+        "newer_edition": "Next edition",
+        "recent_editions": "Recent editions",
+        "full_archive": "Full archive",
+        "archive_intro": "Editions published: {count}",
+        "article_count": "{count} articles",
+        "article_count_one": "1 article",
     },
 }
 
@@ -92,6 +117,17 @@ def format_day(day: date, locale: str) -> str:
     if locale == "it":
         return f"{day.day} {months[day.month - 1]} {day.year}"
     return f"{months[day.month - 1]} {day.day}, {day.year}"
+
+
+def format_weekday(day: date, locale: str) -> str:
+    """Human date with the weekday: ``lunedì 21 dicembre 2026`` or ``Monday, December 21, 2026``."""
+    weekday = _WEEKDAYS.get(locale, _WEEKDAYS["en"])[day.weekday()]
+    return f"{weekday}{' ' if locale == 'it' else ', '}{format_day(day, locale)}"
+
+
+def format_month(day: date, locale: str) -> str:
+    """Month and year: ``dicembre 2026`` or ``December 2026``."""
+    return f"{_MONTHS.get(locale, _MONTHS['en'])[day.month - 1]} {day.year}"
 
 
 _SIMILAR_KEYS = {

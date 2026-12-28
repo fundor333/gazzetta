@@ -195,7 +195,10 @@ class WebDeliverySettings(_Section):
 
     enabled: bool = False
     base_url: str = ""
-    """Public URL of ``output_dir``; used for feed links and to skip the feed if you subscribe to it."""
+    """Public URL of ``output_dir``. When set, the links between pages are absolute; when empty, relative.
+
+    It also gives the feed its links, and lets gazzetta skip the feed if you subscribe to it.
+    """
     feed_days: int = Field(default=7, ge=1)
     title: str = "Gazzetta"
 

@@ -8,6 +8,7 @@ import feedparser
 import httpx
 import pytest
 import respx
+from bs4 import BeautifulSoup
 from pydantic import SecretStr
 
 from conftest import NOW
@@ -19,7 +20,7 @@ from gazzetta.config import (
 from gazzetta.delivery.base import ChannelResult, DeliveryError, Digest, deliver_all, write_atomic
 from gazzetta.delivery.freshrss_label import FreshRSSLabelDeliverer
 from gazzetta.delivery.markdown import MarkdownDeliverer
-from gazzetta.delivery.render import markdown_escape, markdown_url
+from gazzetta.delivery.render import excerpt, markdown_escape, markdown_url, plain
 from gazzetta.delivery.telegram import TelegramDeliverer, pack_messages
 from gazzetta.delivery.web import FALLBACK_FEED_ID, WebDeliverer, entry_id, entry_timestamp
 from gazzetta.models import ExampleSource, Explanation, Item, Pick
@@ -68,6 +69,18 @@ def store(storage: Storage, picks: list[Pick]) -> None:
 def test_markdown_helpers() -> None:
     assert markdown_escape("a [b] *c* <d>") == r"a \[b\] \*c\* \<d\>"
     assert markdown_url("https://x/a (b)") == "https://x/a%20%28b%29"
+
+
+def test_plain_and_excerpt(make_item) -> None:
+    assert plain("&lt;span class='h-card'&gt;Geoff Graham&lt;/span&gt;") == "Geoff Graham"
+    assert (
+        plain("\uff1cspan class='h-card'\uff1eGeoff Graham\uff1c/span\uff06gt") == "Geoff Graham"
+    )  # as FreshRSS does
+    assert plain("A < B & C") == "A < B & C"
+    item = make_item("A title", "A title The story, told slowly")
+    assert excerpt(item, 100) == "The story, told slowly"
+    assert excerpt(item, 12) == "The story…"
+    assert excerpt(make_item("T", "x" * 50), 10) == "x" * 10 + "…"
 
 
 def test_write_atomic(tmp_path: Path) -> None:
@@ -119,16 +132,17 @@ def test_web_pages_and_atom_feed(tmp_path: Path, storage: Storage, make_item) ->
     store(storage, picks)
     settings = WebDeliverySettings(enabled=True, base_url="https://reader.example.lan/gazzetta/", feed_days=7)
     detail = WebDeliverer(tmp_path, storage, settings, ZONE).deliver(make_digest(picks))
-    assert detail == f"3 files in {tmp_path}"
+    assert detail == f"5 files in {tmp_path}"  # two days, front page, archive, feed
 
     index = (tmp_path / "index.html").read_text(encoding="utf-8")
     day_page = (tmp_path / "archive" / "2026-12-21.html").read_text(encoding="utf-8")
     assert "<script>alert" not in index
     assert "&lt;script&gt;" in index
-    assert 'href="archive/2026-12-20.html"' in index
-    assert 'href="../feed.xml"' in day_page
-    assert 'href="../archive/2026-12-20.html"' in day_page
-    assert "esplorazione" in index
+    site = "https://reader.example.lan/gazzetta/"  # base_url is set: absolute links
+    assert f'href="{site}archive/2026-12-20.html"' in index
+    assert f'href="{site}feed.xml"' in day_page
+    assert f'href="{site}archive/2026-12-20.html"' in day_page
+    assert "<strong>Esplorazione</strong>" in index
 
     feed = feedparser.parse((tmp_path / "feed.xml").read_bytes())
     assert not feed.bozo, feed.get("bozo_exception")
@@ -149,6 +163,59 @@ def test_web_feed_without_base_url(tmp_path: Path, storage: Storage, make_item) 
     feed = feedparser.parse((tmp_path / "feed.xml").read_bytes())
     assert not feed.bozo
     assert feed.feed.id == FALLBACK_FEED_ID
+
+
+def local_links(page: Path) -> list[str]:
+    hrefs = [str(tag["href"]) for tag in BeautifulSoup(page.read_text(encoding="utf-8"), "lxml").select("[href]")]
+    return [href for href in hrefs if "://" not in href]
+
+
+def test_web_links_are_relative_and_resolve(tmp_path: Path, storage: Storage, make_item) -> None:
+    days = [DAY - timedelta(days=offset) for offset in (40, 1, 0)]
+    for day in days:
+        store(storage, make_picks(make_item, day=day))
+    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(enabled=True), ZONE)
+    web.deliver(make_digest(storage.picks_for_day(DAY)))
+    pages = sorted(tmp_path.rglob("*.html"))
+    assert len(pages) == 5  # days never published before are written too
+    for page in pages:
+        links = local_links(page)
+        assert "feed.xml" in " ".join(links)
+        for href in links:
+            assert not href.startswith("/")
+            assert (page.parent / href).is_file(), f"{page.name}: {href}"
+    archive = (tmp_path / "archive" / "index.html").read_text(encoding="utf-8")
+    assert "novembre 2026" in archive
+    assert "dicembre 2026" in archive
+    assert "lunedì 21 dicembre 2026" in archive
+    assert "&lt;script&gt;" in archive
+    assert "<script>" not in archive
+
+
+def test_web_updates_the_neighbours_only(tmp_path: Path, storage: Storage, make_item) -> None:
+    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(enabled=True), ZONE)
+    for offset in (2, 1):
+        store(storage, make_picks(make_item, day=DAY - timedelta(days=offset)))
+    web.deliver(make_digest(storage.picks_for_day(DAY - timedelta(days=1)), day=DAY - timedelta(days=1)))
+    oldest = tmp_path / "archive" / "2026-12-19.html"
+    oldest.write_text("old layout")
+
+    store(storage, make_picks(make_item))
+    digest = make_digest(storage.picks_for_day(DAY))
+    web.deliver(digest)
+    assert "../archive/2026-12-21.html" in local_links(tmp_path / "archive" / "2026-12-20.html")
+    assert oldest.read_text() == "old layout"
+    web.rebuild(digest)
+    assert "../archive/2026-12-20.html" in local_links(oldest)
+
+
+def test_web_without_stored_days(tmp_path: Path, storage: Storage, make_item) -> None:
+    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(enabled=True), ZONE)
+    with pytest.raises(DeliveryError, match="no picks"):
+        web.rebuild(make_digest([]))
+    web.deliver(make_digest(make_picks(make_item, count=1), locale="en"))  # a digest that was not stored
+    assert "1 article<" in (tmp_path / "archive" / "index.html").read_text(encoding="utf-8")
+    assert "Monday, December 21, 2026" in (tmp_path / "index.html").read_text(encoding="utf-8")
 
 
 def test_entry_ids_and_timestamps_are_stable(make_item) -> None:

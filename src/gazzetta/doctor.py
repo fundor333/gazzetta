@@ -179,5 +179,5 @@ class Doctor:
         if not config.enabled:
             return None
         if not config.base_url:
-            return f"files in {self.settings.resolved_output_dir}; set delivery.web.base_url for absolute feed links"
+            return f"files in {self.settings.resolved_output_dir}, relative links (delivery.web.base_url is empty)"
         return f"{config.base_url} -> {self.settings.resolved_output_dir}"

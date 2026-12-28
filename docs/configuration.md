@@ -84,7 +84,7 @@ Gazzetta keeps secrets as secret values and never writes them to the logs.
 | `data_dir` | `~/.local/share/gazzetta` | `gazzetta.sqlite3`, everything gazzetta knows (see [storage](architecture.md#storage)) |
 | `embedding.cache_dir` | `<data_dir>/models` | the downloaded embedding models |
 | `sources.feeds.file` | `feeds.toml` next to the config file | the [feed collection](#the-feed-collection) |
-| `output_dir` | `<data_dir>/output` | `archive/YYYY-MM-DD.md` from the Markdown channel; `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` from the web channel |
+| `output_dir` | `<data_dir>/output` | `archive/YYYY-MM-DD.md` from the Markdown channel; `index.html`, `archive/index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` from the web channel |
 
 `~` is expanded in every path.
 
@@ -300,8 +300,8 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 
 | Key | Default | Meaning |
 |---|---|---|
-| `enabled` | `false` | Write `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` in `output_dir`. |
-| `base_url` | `""` | Public URL where `output_dir` is served. It gives the feed absolute links, and lets gazzetta recognise its own feed if you subscribe to it. |
+| `enabled` | `false` | Write `index.html`, `archive/index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` in `output_dir`. |
+| `base_url` | `""` | Public URL where `output_dir` is served. When empty, the links between pages are relative and work at any address; when set, they are absolute. It also gives the feed its link to the site, and lets gazzetta recognise its own feed if you subscribe to it. Run [`gazzetta web`](commands.md#gazzetta-web) after changing it. |
 | `feed_days` | `7` | Days of picks in `feed.xml`. |
 | `title` | `"Gazzetta"` | Title of the digest, in every channel. |
 

@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file.
 - Run on the feed collection alone, without FreshRSS
 - Check in doctor that the bot can post in the Telegram chat
 - Add a reset command and catch up the days the daily run missed
+- Lay out the web pages as a newspaper with a full archive and add the web command
 
 ### 🧰 Improvements
 

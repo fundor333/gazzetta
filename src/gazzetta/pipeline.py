@@ -11,6 +11,7 @@ import logging
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Self
 
 import httpx
@@ -559,6 +560,17 @@ class Gazzetta:
             logger.warning("No picks stored for %s: nothing to deliver", digest.day)
             return DeliveryReport(day=digest.day)
         return deliver_all(digest, self.deliverers(), self.storage, only=channels, force=force)
+
+    def build_web(self, now: datetime | None = None) -> tuple[str, Path]:
+        """Write every web page again from the stored picks, whether or not the channel is enabled.
+
+        The delivery log is untouched. Returns a summary and the path of the front page.
+        """
+        now = now or utcnow()
+        days = self.storage.pick_days(limit=1)
+        digest = self.digest(days[0] if days else local_today(self.zone, now), now)
+        web = WebDeliverer(self.settings.resolved_output_dir, self.storage, self.settings.delivery.web, self.zone)
+        return web.rebuild(digest), web.index_path
 
     # ------------------------------------------------------------------ reset
     def reset(

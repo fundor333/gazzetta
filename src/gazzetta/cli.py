@@ -34,7 +34,7 @@ from gazzetta.config import (
     resolve_config_path,
     secrets_path,
 )
-from gazzetta.delivery.base import DeliveryReport
+from gazzetta.delivery.base import DeliveryError, DeliveryReport
 from gazzetta.doctor import Doctor, Status
 from gazzetta.evaluation import EvaluationReport, Metrics, evaluate
 from gazzetta.feedback import pick_precision, record_feedback
@@ -371,6 +371,24 @@ def deliver(
     _print_delivery(report)
     if report.failed:
         raise typer.Exit(EXIT_PARTIAL)
+
+
+@app.command()
+def web(
+    ctx: typer.Context,
+    open_page: Annotated[bool, typer.Option("--open", "-o", help="Open the front page in the browser.")] = False,
+) -> None:
+    """Build every web page again (front page, archive, feed) from the stored picks, without delivering."""
+    with _gazzetta(ctx) as gazzetta:
+        try:
+            detail, index = gazzetta.build_web()
+        except DeliveryError as exc:
+            err_console.print(f"Web pages not built: {exc}. Run `gazzetta recommend` first.", highlight=False)
+            raise typer.Exit(EXIT_PARTIAL) from None
+    console.print(f"Wrote {detail}", highlight=False)
+    console.print(f"Front page: {index}", highlight=False, soft_wrap=True)
+    if open_page:
+        typer.launch(index.resolve().as_uri())
 
 
 @app.command()

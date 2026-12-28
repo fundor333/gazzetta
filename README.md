@@ -157,13 +157,14 @@ configuration error.
 | Channel | Setting | What you get |
 |---|---|---|
 | Markdown | `delivery.markdown` (on) | `output_dir/archive/YYYY-MM-DD.md` |
-| Web | `delivery.web` | `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` (Atom, last 7 days) in `output_dir` |
+| Web | `delivery.web` | a newspaper-like front page (`index.html`), a page per day and the full archive in `archive/`, and `feed.xml` (Atom, last 7 days) in `output_dir` |
 | FreshRSS label | `delivery.freshrss_label` | the picks tagged "Gazzetta" in FreshRSS; the tag goes away after 7 days |
 | Telegram | `delivery.telegram` | one message with titles, links and reasons |
 
 How to set up each channel (nginx for the web page, the Telegram bot) is in
-[docs/deployment.md](docs/deployment.md#channels). You can subscribe to `feed.xml` from FreshRSS itself:
-gazzetta recognises its own feed and never ranks it.
+[docs/deployment.md](docs/deployment.md#channels). The links between web pages are relative unless you set
+`delivery.web.base_url`. You can subscribe to `feed.xml` from FreshRSS itself:
+with `base_url` set, gazzetta recognises its own feed and never ranks it.
 
 ## Your own feeds, with or without FreshRSS
 
@@ -200,6 +201,7 @@ weak negative examples.
 | `gazzetta sync [--backfill-days N] [--refresh-blogs]` | fetch new items and refresh every source |
 | `gazzetta recommend [--date D] [--count N] [--dry-run] [--scores]` | choose (and store) the day's picks |
 | `gazzetta deliver [--date D] [--channel C] [--force]` | send the stored picks to the channels |
+| `gazzetta web [--open]` | build every web page again from the stored picks, and open the front page |
 | `gazzetta run [--skip-sync] [--force] [--count N]` | the daily job |
 | `gazzetta reset [--until D] [--all] [--yes]` | forget the picks and deliveries, or with `--all` everything stored |
 | `gazzetta feedback like/dislike URL` | explicit feedback |

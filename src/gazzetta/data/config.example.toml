@@ -138,9 +138,10 @@ catch_up_missed_days = false
 enabled = true
 
 [delivery.web]
-# Static index.html, one page per day and an Atom feed (feed.xml) in output_dir.
+# A newspaper-like front page (index.html), one page per day, the archive and an Atom feed (feed.xml) in output_dir.
 enabled = false
-# Public URL where output_dir is served (used for absolute links in the feed).
+# Public URL where output_dir is served. Empty: the links between pages are relative, so they work at any
+# address and from disk. Set: they are absolute, and the feed links to the site. Then run `gazzetta web`.
 base_url = ""
 feed_days = 7
 title = "Gazzetta"

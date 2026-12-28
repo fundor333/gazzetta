@@ -15,13 +15,14 @@ import sqlite3
 from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime
+from itertools import groupby
 from pathlib import Path
 from typing import Any, Self
 
 import numpy as np
 from numpy.typing import NDArray
 
-from gazzetta.models import Example, ExampleSource, Explanation, Feed, Item, Pick, Polarity
+from gazzetta.models import Example, ExampleSource, Explanation, Feed, Item, Pick, PickDay, Polarity
 from gazzetta.timeutils import from_iso, to_iso, utcnow
 
 MIGRATIONS: tuple[str, ...] = (
@@ -537,6 +538,18 @@ class Storage:
             query += " LIMIT ?"
             params.append(int(limit))
         return [date.fromisoformat(row["day"]) for row in self._conn.execute(query, params)]
+
+    def pick_overview(self) -> list[PickDay]:
+        """Every day that has picks, newest first, without loading the article texts."""
+        rows = self._conn.execute(
+            "SELECT p.day, i.title, i.url FROM picks p JOIN items i ON i.id = p.item_id ORDER BY p.day DESC, p.rank"
+        )
+        overview: list[PickDay] = []
+        for day, group in groupby(rows, key=lambda row: row["day"]):
+            picks = list(group)
+            headline = picks[0]["title"] or picks[0]["url"]
+            overview.append(PickDay(date.fromisoformat(day), len(picks), headline))
+        return overview
 
     # ------------------------------------------------------------------ deliveries
     def delivery_status(self, day: date, channel: str) -> str | None:

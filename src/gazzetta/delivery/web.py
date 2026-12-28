@@ -1,27 +1,31 @@
-"""Static web output: ``index.html``, one page per day and an Atom feed.
+"""Static web output, laid out as a newspaper: front page, one page per day, archive and Atom feed.
 
-The files are meant to be served as they are by any web server (nginx in the homelab).
+The files are meant to be served as they are by any web server (nginx in the homelab), or opened from disk:
+the links between pages are relative unless ``delivery.web.base_url`` is set.
 """
 
 from __future__ import annotations
 
 import hashlib
 from datetime import date, datetime, timedelta, tzinfo
+from itertools import groupby
 from pathlib import Path
+from typing import Any
 
 from markupsafe import Markup
 
 from gazzetta import i18n
 from gazzetta.config import WebDeliverySettings
-from gazzetta.delivery.base import Digest, write_atomic
+from gazzetta.delivery.base import DeliveryError, Digest, write_atomic
 from gazzetta.delivery.render import render
-from gazzetta.models import Pick
+from gazzetta.models import Pick, PickDay
 from gazzetta.ranking.selection import own_feed_url
 from gazzetta.storage import Storage
 from gazzetta.text import domain_of
 from gazzetta.timeutils import to_iso
 
-_ARCHIVE_LINKS = 60
+# Past editions listed at the bottom of the front page.
+_RECENT_LINKS = 6
 # Used as the Atom feed id when no public URL is configured.
 FALLBACK_FEED_ID = "urn:uuid:3f0c2a2e-6d5e-4c7b-9a51-6a7a5e7d0b11"
 
@@ -45,7 +49,7 @@ def entry_id(pick: Pick, site_url: str) -> str:
 
 
 class WebDeliverer:
-    """Write ``index.html``, ``archive/YYYY-MM-DD.html`` and ``feed.xml``."""
+    """Write ``index.html``, ``archive/index.html``, ``archive/YYYY-MM-DD.html`` and ``feed.xml``."""
 
     name = "web"
 
@@ -55,54 +59,112 @@ class WebDeliverer:
         self._settings = settings
         self._zone = zone
 
+    @property
+    def index_path(self) -> Path:
+        """The front page on disk."""
+        return self._output_dir / "index.html"
+
     def _local_day(self, moment: datetime) -> date:
         return moment.astimezone(self._zone).date()
 
-    def _page(self, day: date, picks: list[Pick], *, root: str, digest: Digest, archive_days: list[date]) -> str:
+    def _day_path(self, day: date) -> Path:
+        return self._output_dir / "archive" / f"{day.isoformat()}.html"
+
+    def _root(self, relative: str) -> str:
+        """Prefix of the links between pages: the public URL when configured, else a relative path."""
+        base_url = self._settings.base_url.rstrip("/")
+        return f"{base_url}/" if base_url else relative
+
+    def _render(self, template: str, digest: Digest, *, relative_root: str, page_title: str, **context: Any) -> str:
         generated = digest.generated_at.astimezone(self._zone)
         return render(
-            "day.html.j2",
+            template,
             locale=digest.locale,
             site_title=self._settings.title,
+            page_title=page_title,
+            root=self._root(relative_root),
+            generated_day=generated.date(),
+            generated_time=generated.strftime("%H:%M"),
+            **context,
+        )
+
+    def _edition(self, day: date, picks: list[Pick], digest: Digest, days: list[date], *, front: bool) -> str:
+        """One day laid out as a newspaper page; ``days`` are all the days with picks, newest first."""
+        position = days.index(day)
+        return self._render(
+            "day.html.j2",
+            digest,
+            relative_root="" if front else "../",
             page_title=i18n.t(
                 digest.locale, "digest_title", title=self._settings.title, day=i18n.format_day(day, digest.locale)
             ),
+            section="front" if front else "day",
             day=day,
             picks=picks,
-            root=root,
-            archive_days=archive_days,
-            feed_href=f"{root}feed.xml",
+            newer=days[position - 1] if position > 0 else None,
+            older=days[position + 1] if position + 1 < len(days) else None,
+            recent_days=[other for other in days if other != day][:_RECENT_LINKS] if front else [],
             local_day=self._local_day,
-            generated_day=generated.date(),
-            generated_time=generated.strftime("%H:%M"),
+        )
+
+    def _archive(self, editions: list[PickDay], digest: Digest) -> str:
+        """The list of every day with picks, by month."""
+        months = [
+            (first_day, list(group))
+            for first_day, group in groupby(editions, key=lambda edition: edition.day.replace(day=1))
+        ]
+        return self._render(
+            "archive.html.j2",
+            digest,
+            relative_root="../",
+            page_title=f"{i18n.t(digest.locale, 'archive')} · {self._settings.title}",
+            section="archive",
+            day=self._local_day(digest.generated_at),
+            months=months,
+            total=len(editions),
         )
 
     def deliver(self, digest: Digest) -> str:
-        """Render every file and write them atomically."""
-        days = self._storage.pick_days(limit=_ARCHIVE_LINKS)
-        if digest.day not in days:
-            days = sorted({*days, digest.day}, reverse=True)
+        """Write the day, the pages that link to it and any day page still missing."""
+        return self._write(digest, everything=False)
+
+    def rebuild(self, digest: Digest) -> str:
+        """Write every page again, e.g. after changing ``base_url`` or upgrading gazzetta."""
+        return self._write(digest, everything=True)
+
+    def _write(self, digest: Digest, *, everything: bool) -> str:
+        editions = {edition.day: edition for edition in self._storage.pick_overview()}
+        if digest.picks and digest.day not in editions:
+            first = digest.picks[0].item
+            editions[digest.day] = PickDay(digest.day, len(digest.picks), first.title or first.url)
+        if not editions:
+            msg = "no picks stored: nothing to publish"
+            raise DeliveryError(msg)
+        days = sorted(editions, reverse=True)
         latest = days[0]
-        picks_by_day = {digest.day: list(digest.picks)}
 
         def picks_of(day: date) -> list[Pick]:
-            if day not in picks_by_day:
-                picks_by_day[day] = self._storage.picks_for_day(day)
-            return picks_by_day[day]
+            if day == digest.day and digest.picks:
+                return list(digest.picks)
+            return self._storage.picks_for_day(day)
 
+        # The neighbours of the day link to it.
+        position = days.index(digest.day) if digest.day in days else 0
+        changed = set(days if everything else days[max(position - 1, 0) : position + 2])
         written = 0
-        day_page = self._page(digest.day, picks_of(digest.day), root="../", digest=digest, archive_days=days)
-        write_atomic(self._output_dir / "archive" / f"{digest.day.isoformat()}.html", day_page)
-        written += 1
-        index = self._page(latest, picks_of(latest), root="", digest=digest, archive_days=days)
-        write_atomic(self._output_dir / "index.html", index)
-        written += 1
+        for day in days:
+            if day in changed or not self._day_path(day).exists():
+                write_atomic(self._day_path(day), self._edition(day, picks_of(day), digest, days, front=False))
+                written += 1
+
+        archive = self._archive([editions[day] for day in days], digest)
+        write_atomic(self._output_dir / "archive" / "index.html", archive)
+        write_atomic(self.index_path, self._edition(latest, picks_of(latest), digest, days, front=True))
 
         first = latest - timedelta(days=self._settings.feed_days - 1)
-        feed_picks = [pick for day in days if first <= day <= latest for pick in picks_of(day)]
+        feed_picks = [pick for day in days if first <= day for pick in picks_of(day)]
         write_atomic(self._output_dir / "feed.xml", self._feed(feed_picks, digest))
-        written += 1
-        return f"{written} files in {self._output_dir}"
+        return f"{written + 3} files in {self._output_dir}"
 
     def _feed(self, picks: list[Pick], digest: Digest) -> str:
         site_url = self._settings.base_url.rstrip("/")

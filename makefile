@@ -45,6 +45,10 @@ run: ## The daily job: sync, recommend, deliver
 dry-run: ## Show today's picks without saving or delivering them
 	@$(UV_RUN) gazzetta recommend --dry-run
 
+.PHONY: web
+web: ## Build every web page again and open the front page
+	@$(UV_RUN) gazzetta web --open
+
 .PHONY: doctor
 doctor: ## Check configuration, sources, model and channels
 	@$(UV_RUN) gazzetta doctor

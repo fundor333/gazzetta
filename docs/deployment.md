@@ -114,7 +114,8 @@ A failure exits with 1 (partial) or 2 (configuration), and systemd marks the uni
 
 ### Web page and Atom feed
 
-Enable `[delivery.web]`, serve `output_dir` with your web server, and set `base_url` to its public URL. With nginx:
+Enable `[delivery.web]` and serve `output_dir` with your web server. `gazzetta web --open` shows the pages from disk
+first, without a server. With nginx:
 
 ```nginx
 location /gazzetta/ {
@@ -122,15 +123,22 @@ location /gazzetta/ {
 }
 ```
 
-The URL in `base_url` would then be `https://your.host/gazzetta/`. The output has three parts:
+The output has four parts:
 
-- `index.html` shows the latest picks and links to the last 60 days with picks;
-- `archive/` keeps one page per day;
+- `index.html` is the front page, laid out as a newspaper: the first pick is the lead story, the others follow in
+  columns, and links to the recent editions close the page;
+- `archive/index.html` lists every day with picks, by month;
+- `archive/YYYY-MM-DD.html` is the page of one day, with links to the previous and next editions;
 - `feed.xml` holds the last `feed_days` days.
+
+The pages follow the light or dark theme of the system and load nothing from other sites. The links between them are
+relative, so the site works under any address or path. To make them absolute, set `base_url` to the public URL, here
+`https://your.host/gazzetta/`, and run `gazzetta web` to update the pages already written. The feed needs `base_url` to
+link back to the site.
 
 Files are replaced atomically, so the server never serves half a page.
 
-You can subscribe to `feed.xml` in FreshRSS: gazzetta recognises its own feed at `<base_url>/feed.xml` and never ranks
+You can subscribe to `feed.xml` in FreshRSS: with `base_url` set, gazzetta recognises its own feed at `<base_url>/feed.xml` and never ranks
 it. If you subscribe through another address, add it to `ranking.exclude_feeds`.
 
 ### FreshRSS label

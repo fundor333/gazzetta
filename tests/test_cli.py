@@ -156,6 +156,21 @@ def test_run_catches_up_missed_days(populated: Path) -> None:
     assert f"3 articles picked for {today}" in result.output
 
 
+def test_web_command(populated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = invoke("--config", str(populated), "web")
+    assert empty.exit_code == EXIT_PARTIAL
+    assert "no picks" in empty.output
+
+    opened: list[str] = []
+    monkeypatch.setattr("gazzetta.cli.typer.launch", opened.append)
+    assert invoke("--config", str(populated), "recommend", "-n", "3").exit_code == 0
+    built = invoke("--config", str(populated), "web", "--open")
+    assert built.exit_code == 0, built.output
+    index = load_settings(populated).resolved_output_dir / "index.html"
+    assert index.is_file()
+    assert opened == [index.resolve().as_uri()]
+
+
 def test_reset_command(populated: Path) -> None:
     assert invoke("--config", str(populated), "-q", "run", "--skip-sync", "-n", "3").exit_code == 0
     declined = runner.invoke(app, ["--config", str(populated), "reset"], input="n\n")

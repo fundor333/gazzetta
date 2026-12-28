@@ -59,7 +59,7 @@ fails.
 | feed collection | reads `feeds.toml` and counts its feeds; fine when the file is missing |
 | embedding model | loads the model, downloading it the first time, and embeds a sentence. `--skip-model` skips this. |
 | telegram | calls `getMe` with the token and `getChat` with `chat_id`; in a group or channel, also `getChatMember`, to check that the bot is a member and, in a channel, an administrator allowed to post. Fails when `chat_id` is empty, when the chat is not found (suggesting the `-100` prefix of channel ids when it is missing), or when the bot cannot post |
-| web | shows where the files go and the public URL |
+| web | shows where the files go, and the public URL or that the links are relative |
 
 ## `gazzetta sync`
 
@@ -133,6 +133,24 @@ It exits with 1 when:
 - no requested channel is enabled;
 - a channel failed.
 
+## `gazzetta web`
+
+```
+gazzetta web [--open]
+```
+
+Builds the whole web site again from the stored picks: the front page, every day page, the archive and the feed. It
+works even when the web channel is disabled, so you can see the pages before enabling it, and it leaves the delivery
+log alone. Run it after changing `base_url` or the title, and after an upgrade that changes the layout: a delivery
+only writes the pages of that day and of its neighbours, the front page, the archive index, the feed and any missing
+day page.
+
+| Option | Meaning |
+|---|---|
+| `-o`, `--open` | Open the front page in the browser, from disk. |
+
+It exits with 1 when no picks are stored.
+
 ## `gazzetta run`
 
 ```
@@ -191,7 +209,7 @@ When the FreshRSS label channel is on, the label is removed from the forgotten p
 no later delivery would clean them up. If FreshRSS cannot be reached, the reset still happens, and it exits with 1.
 
 Files already written are left alone: the Markdown archive and the day pages of forgotten days stay in `output_dir`
-until you delete them, and the next web delivery rewrites `index.html` and `feed.xml` without them.
+until you delete them, and the next web delivery rewrites `index.html`, the archive index and `feed.xml` without them.
 
 ## `gazzetta feedback`
 

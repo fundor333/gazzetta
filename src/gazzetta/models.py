@@ -124,3 +124,13 @@ class Pick:
     def exploration(self) -> bool:
         """True when the pick fills the exploration slot."""
         return self.explanation.exploration
+
+
+@dataclass(frozen=True, slots=True)
+class PickDay:
+    """A day that has picks, as listed in the web archive."""
+
+    day: date
+    count: int
+    headline: str
+    """Title of the first pick."""

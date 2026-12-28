@@ -1,18 +1,63 @@
 {% extends "base.html.j2" %}
+{% macro meta(pick) %}
+<p class="meta">{% if pick.exploration %}<strong>{{ t("exploration_badge") | capitalize }}</strong> · {% endif %}{% if pick.item.feed_title %}{{ pick.item.feed_title }} · {% endif %}{% set author = pick.item.author | plain %}{% if author and author != pick.item.feed_title %}{{ author }} · {% endif %}{{ format_day(local_day(pick.item.published_at)) }}</p>
+{% endmacro %}
+{% macro why(pick) %}
+<ul class="why" aria-label="{{ t("why") }}">
+{% for line in explain(pick) %}
+  <li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endmacro %}
 {% block content %}
-<h1>{{ t("digest_title", title=site_title, day=format_day(day)) }}</h1>
-{% include "_picks.html.j2" %}
-<nav class="archive">
-  <h2>{{ t("archive") }}</h2>
-  <ul>
-    <li><a href="{{ root }}index.html">{{ site_title }}</a></li>
-{% if feed_href %}
-    <li><a href="{{ feed_href }}">{{ t("feed_link") }}</a></li>
+{% if picks %}
+{% set lead = picks[0] %}
+<article class="story lead">
+  <h2><a href="{{ lead.item.url }}">{{ lead.item.title or lead.item.url }}</a></h2>
+  {{ meta(lead) }}
+  <div class="lead-body">
+{% if lead.item.content_text %}
+    <p class="excerpt">{{ lead.item | excerpt(900) }}</p>
 {% endif %}
-{% for other in archive_days %}
+    {{ why(lead) }}
+  </div>
+</article>
+{% if picks | length > 1 %}
+<div class="stories">
+{% for pick in picks[1:] %}
+  <article class="story">
+    <h3><a href="{{ pick.item.url }}">{{ pick.item.title or pick.item.url }}</a></h3>
+    {{ meta(pick) }}
+{% if pick.item.content_text %}
+    <p class="excerpt">{{ pick.item | excerpt(240) }}</p>
+{% endif %}
+    {{ why(pick) }}
+  </article>
+{% endfor %}
+</div>
+{% endif %}
+{% else %}
+<p class="empty">{{ t("empty") }}</p>
+{% endif %}
+{% if section == "day" and (older or newer) %}
+<nav class="turn">
+{% if older %}
+  <a class="older" rel="prev" href="{{ root }}archive/{{ older.isoformat() }}.html"><span>{{ t("older_edition") }}</span>{{ format_day(older) }}</a>
+{% endif %}
+{% if newer %}
+  <a class="newer" rel="next" href="{{ root }}archive/{{ newer.isoformat() }}.html"><span>{{ t("newer_edition") }}</span>{{ format_day(newer) }}</a>
+{% endif %}
+</nav>
+{% endif %}
+{% if recent_days %}
+<nav class="recent">
+  <h2>{{ t("recent_editions") }}</h2>
+  <ul>
+{% for other in recent_days %}
     <li><a href="{{ root }}archive/{{ other.isoformat() }}.html">{{ format_day(other) }}</a></li>
 {% endfor %}
+    <li><a href="{{ root }}archive/index.html">{{ t("full_archive") }}</a></li>
   </ul>
 </nav>
-<footer>{{ t("generated", day=format_day(generated_day), time=generated_time) }} · gazzetta {{ version }}</footer>
+{% endif %}
 {% endblock %}

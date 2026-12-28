@@ -19,7 +19,7 @@ To run gazzetta from the checkout, keep three local files, all ignored by git:
 - `secrets.toml`, next to it, with the secrets;
 - `.env`, with `GAZZETTA_CONFIG=config.toml`.
 
-`make run`, `make dry-run`, `make doctor`, `make evaluate` and `make profile` pass `.env` to uv when it exists. Any
+`make run`, `make dry-run`, `make web`, `make doctor`, `make evaluate` and `make profile` pass `.env` to uv when it exists. Any
 other command works the same way: `uv run --env-file=.env gazzetta sync`.
 
 ## Make targets
@@ -34,7 +34,7 @@ other command works the same way: `uv run --env-file=.env gazzetta sync`.
 | `test` | pytest with coverage. |
 | `check` | `lint`, `typecheck` and `test`. |
 | `precommit` | Every pre-commit hook on every file. |
-| `run`, `dry-run`, `doctor`, `evaluate`, `profile` | The gazzetta commands, with `.env`. |
+| `run`, `dry-run`, `web`, `doctor`, `evaluate`, `profile` | The gazzetta commands, with `.env`. |
 | `update` | Upgrade the locked dependencies and the hooks. |
 | `build` | Build the wheel and the source distribution. |
 | `docker-build` | Build the image, tagged with the version and `latest`. |
