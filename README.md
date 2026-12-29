@@ -145,6 +145,8 @@ once, and each channel receives them once. `--force` picks and delivers again. W
 - **systemd (user timer)**: [`deploy/gazzetta.service`](deploy/gazzetta.service) and
   [`deploy/gazzetta.timer`](deploy/gazzetta.timer); instructions inside.
 - **cron**: [`deploy/crontab.example`](deploy/crontab.example).
+- **LXC container (Proxmox)**: [`deploy/lxc/`](deploy/lxc/) creates a container with the daily run and the web pages
+  on port 80; see [docs/deployment.md](docs/deployment.md#in-an-lxc-container-proxmox).
 - **Docker**: `docker compose run --rm gazzetta run`, see [`compose.yaml`](compose.yaml).
 
 Step by step, with backups and troubleshooting: [docs/deployment.md](docs/deployment.md).

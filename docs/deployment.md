@@ -110,6 +110,89 @@ and Docker Compose. The logs go to `~/.local/state/gazzetta.log`, and that folde
 A failure exits with 1 (partial) or 2 (configuration), and systemd marks the unit as failed. The
 [commands](commands.md) page lists the exit codes.
 
+## In an LXC container (Proxmox)
+
+[`deploy/lxc/`][deploy/lxc] sets up a small container that runs gazzetta every day and serves the web pages on port 80
+with nginx. You need two scripts:
+
+- `create.sh` runs on the Proxmox VE host: it creates an unprivileged Debian 13 container (2 cores, 2 GB of memory, 8 GB
+  of disk) and runs `install.sh` in it;
+- `install.sh` runs as root inside the container. With another LXC host, create a Debian 13 container yourself and run
+  only this one.
+
+```sh
+scp deploy/lxc/*.sh root@proxmox:/root/
+ssh root@proxmox
+GAZZETTA_TIME=05:30 bash create.sh     # DHCP; or add IP=192.168.1.50/24 GATEWAY=192.168.1.1
+```
+
+`create.sh` prints the id of the container. It picks the Debian template for the architecture of the host and the active
+storage with the most free space; `STORAGE=name` chooses another one. The other options (bridge, time zone...) are
+listed at the top of each script.
+
+If the installation stops after the container was created, do not run `create.sh` again, which would create another one.
+Finish the job in the same container:
+
+```sh
+pct push <id> /root/install.sh /root/install.sh
+pct exec <id> -- bash /root/install.sh
+```
+
+Then open a shell with `pct enter <id>`, edit `/etc/gazzetta/config.toml` and `/etc/gazzetta/secrets.toml`, and try it:
+
+```sh
+gazzetta doctor
+gazzetta sync --backfill-days 90
+systemctl start gazzetta.service       # the daily run, now
+journalctl -u gazzetta.service         # its logs
+```
+
+The pages are at `http://<address of the container>/`; `pct exec <id> -- hostname -I` prints the address. The server has
+no password and no TLS: keep it on your network, or put your reverse proxy in front of it.
+
+**Give it a name.** With a reverse proxy such as Nginx Proxy Manager and a local DNS such as AdGuard Home:
+
+1. reserve the address of the container in your DHCP server, so it does not change;
+2. in the DNS, point the name (`gazzetta.example.lan`) to the reverse proxy, not to the container;
+3. in the proxy, forward that name to `http`, the address of the container, port 80;
+4. in the container, set `base_url` under `[delivery.web]` in `/etc/gazzetta/config.toml` to the public URL, then run
+   `gazzetta web`.
+
+| Path | Content |
+|---|---|
+| `/etc/gazzetta/` | `config.toml`, `secrets.toml`, `feeds.toml` |
+| `/var/lib/gazzetta/` | database and models |
+| `/var/www/gazzetta/` | web pages and Markdown archive, served by nginx |
+| `/opt/gazzetta/` | the code |
+
+`/etc/gazzetta/lxc.env` sets the data and output folders and turns the web channel on. It wins over `config.toml`. In the
+container, the `gazzetta` command always runs as the `gazzetta` user, so give it absolute paths of files that user can
+read.
+
+**Change the time**: `GAZZETTA_TIME=07:00 bash /root/install.sh`. **Update gazzetta**: `bash /root/install.sh`, which
+keeps the time, the config and the data.
+
+**Move an existing install.** Stop the daily run on the old machine first: two installs would each send their own picks to
+Telegram and FreshRSS. Then, on the old machine:
+
+```sh
+mkdir gazzetta-move
+cp -L ~/.config/gazzetta/*.toml gazzetta-move/
+sqlite3 ~/.local/share/gazzetta/gazzetta.sqlite3 ".backup gazzetta-move/gazzetta.sqlite3"
+tar -czf gazzetta-move.tgz gazzetta-move       # it holds your secrets: delete it when you are done
+scp gazzetta-move.tgz root@proxmox:/root/
+```
+
+On the Proxmox host, `pct push <id> /root/gazzetta-move.tgz /root/gazzetta-move.tgz`. In the container:
+
+```sh
+cd /root && tar -xzf gazzetta-move.tgz
+install -o gazzetta -g gazzetta -m 600 gazzetta-move/*.toml /etc/gazzetta/
+install -o gazzetta -g gazzetta -m 600 gazzetta-move/gazzetta.sqlite3 /var/lib/gazzetta/
+rm -r gazzetta-move gazzetta-move.tgz
+gazzetta doctor && gazzetta web                # check, then write every page again
+```
+
 ## Channels
 
 ### Web page and Atom feed
@@ -194,8 +277,10 @@ Start with `gazzetta doctor`, then rerun the failing command with `-v` for debug
 | `Not enough examples to train the classifier` | Fewer than 5 positive or 5 negative examples. Sync appletune and the stars, and some FreshRSS history. |
 | `telegram` fails with `chat not found` | The bot cannot see that chat. Write to the bot first, or add it to the group or channel. A channel or supergroup id starts with `-100`: the error suggests the full id when the prefix is missing. |
 | `telegram` fails with `cannot post` or `not a member` | Add the bot to the group, or make it a channel administrator allowed to post messages. |
+| The web page does not open by name | Try `http://<address of the container>/` first. If it works, `dig +short <name>` must print the address of the reverse proxy; when it prints nothing, the DNS record is missing. If the name resolves but the page times out or gives a 502, check the scheme, address and port the proxy forwards to. |
 | `embedding model` fails | The first run downloads the model from Hugging Face. Later runs work offline. |
 
+[deploy/lxc]: https://github.com/fundor333/gazzetta/tree/main/deploy/lxc
 [compose.yaml]: https://github.com/fundor333/gazzetta/blob/main/compose.yaml
 [deploy/gazzetta.service]: https://github.com/fundor333/gazzetta/blob/main/deploy/gazzetta.service
 [deploy/gazzetta.timer]: https://github.com/fundor333/gazzetta/blob/main/deploy/gazzetta.timer
