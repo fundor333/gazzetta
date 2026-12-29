@@ -8,6 +8,15 @@
 <a class="picture" href="{{ pick.item.url }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img src="{{ pick.item.image_url }}" alt=""{% if lazy %} loading="lazy"{% endif %} decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>
 {% endif %}
 {% endmacro %}
+{% macro tag_list(pick) %}
+{% if tags[pick.item.id] %}
+<ul class="tags" aria-label="{{ t("tags") }}">
+{% for tag in tags[pick.item.id] %}
+  <li>{{ tag }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
 {% macro why(pick) %}
 <ul class="why" aria-label="{{ t("why") }}">
 {% for line in explain(pick) %}
@@ -21,6 +30,7 @@
 <article class="story lead">
   <h2>{{ link(lead) }}</h2>
   {{ meta(lead) }}
+  {{ tag_list(lead) }}
   {{ picture(lead, lazy=false) }}
   <div class="lead-body">
 {% if lead.item.content_text %}
@@ -36,6 +46,7 @@
     {{ picture(pick) }}
     <h3>{{ link(pick) }}</h3>
     {{ meta(pick) }}
+    {{ tag_list(pick) }}
 {% if pick.item.content_text %}
     <p class="excerpt">{{ pick.item | excerpt(240) }}</p>
 {% endif %}

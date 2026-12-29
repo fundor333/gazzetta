@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - Lay out the web pages as a newspaper with a full archive and add the web command
 - Show the preview image of each article and open articles in a new tab
 - Add scripts to run gazzetta in an LXC container on Proxmox
+- Tag the articles in the web pages, up to five each
 
 ### 🧰 Improvements
 

@@ -1,4 +1,4 @@
-"""Download article pages and extract their main text (with trafilatura) or their representative image.
+"""Download article pages and extract their main text (with trafilatura) or their preview: image and tags.
 
 Used to enrich candidates whose feed only carries a short excerpt, and to fetch saved
 links without stored text.
@@ -21,7 +21,7 @@ import httpx
 import trafilatura
 from bs4 import BeautifulSoup, Tag
 
-from gazzetta.text import domain_of, normalize_whitespace
+from gazzetta.text import clean_tags, domain_of, normalize_whitespace
 
 logger = logging.getLogger(__name__)
 
@@ -53,12 +53,11 @@ def _is_illustration(image: Tag) -> bool:
     return not _DECORATION.search(f"{image.get('src')} {image.get('class')}")
 
 
-def page_image(page: str, url: str) -> str:
+def page_image(soup: BeautifulSoup, url: str) -> str:
     """Representative image of a page: Open Graph, Twitter card, ``image_src``, else the first in the article.
 
     Returns an absolute URL, or an empty string when the page has none.
     """
-    soup = BeautifulSoup(page, "lxml")
     declared: dict[str, str] = {}
     for meta in soup.find_all("meta"):
         name = str(meta.get("property") or meta.get("name") or "").lower()
@@ -74,6 +73,36 @@ def page_image(page: str, url: str) -> str:
         if _is_illustration(tag) and (image := _web_url(url, tag["src"])):
             return image
     return ""
+
+
+def page_tags(soup: BeautifulSoup) -> tuple[str, ...]:
+    """Tags the page declares for its article, from the first of these that has any.
+
+    Open Graph, microformats (``p-category``), ``rel="tag"`` links, and last the ``keywords``,
+    which some sites fill with the same words on every page.
+    """
+
+    def from_meta(name: str) -> list[str]:
+        found = soup.select(f'meta[property="{name}"], meta[name="{name}"]')
+        return [tag for meta in found for tag in str(meta.get("content") or "").split(",")]
+
+    def from_text(selector: str) -> list[str]:
+        return [element.get_text(" ") for element in soup.select(selector)]
+
+    return (
+        clean_tags(from_meta("article:tag"))
+        or clean_tags(from_text(".p-category"))
+        or clean_tags(from_text('a[rel~="tag"]'))
+        or clean_tags(from_meta("keywords"))
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PagePreview:
+    """What the web pages show of an article besides its text."""
+
+    image: str = ""
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,18 +165,21 @@ class ArticleExtractor:
         title = normalize_whitespace(metadata.title) if metadata is not None and metadata.title else ""
         return Extracted(url=str(response.url), title=title, text=normalize_whitespace(text))
 
-    def fetch_image(self, url: str) -> str | None:
-        """Representative image of the page: ``""`` when it has none, ``None`` when it cannot be read."""
+    def fetch_preview(self, url: str) -> PagePreview | None:
+        """Image and tags of the page, or ``None`` when it cannot be read."""
         response = self._download(url)
-        return None if response is None else page_image(response.text, str(response.url))
+        if response is None:
+            return None
+        soup = BeautifulSoup(response.text, "lxml")
+        return PagePreview(image=page_image(soup, str(response.url)), tags=page_tags(soup))
 
     def fetch_many(self, urls: Sequence[str]) -> dict[str, Extracted | None]:
         """Fetch several URLs; the result maps every requested URL to its extraction (or ``None``)."""
         return self._map(self.fetch, urls)
 
-    def fetch_images(self, urls: Sequence[str]) -> dict[str, str | None]:
-        """Like :meth:`fetch_many`, for :meth:`fetch_image`."""
-        return self._map(self.fetch_image, urls)
+    def fetch_previews(self, urls: Sequence[str]) -> dict[str, PagePreview | None]:
+        """Like :meth:`fetch_many`, for :meth:`fetch_preview`."""
+        return self._map(self.fetch_preview, urls)
 
     def _map[T](self, fetch: Callable[[str], T], urls: Sequence[str]) -> dict[str, T]:
         by_host: dict[str, list[str]] = defaultdict(list)

@@ -52,6 +52,8 @@ class Item:
     """Whether the article page could be turned into clean text (``None`` when never tried)."""
     image_url: str | None = None
     """Representative image of the page: empty when it has none, ``None`` when not looked up yet."""
+    tags: tuple[str, ...] | None = None
+    """Tags the page declares: empty when it has none, ``None`` when not looked up yet."""
 
 
 class Polarity(IntEnum):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import warnings
+from collections.abc import Iterable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
@@ -149,6 +150,25 @@ def clean_title(title: str, url: str) -> str:
     if not title or title.lower() in JUNK_TITLES:
         return title_from_url(url)
     return title
+
+
+# Most tags kept for an article.
+MAX_TAGS = 5
+_MAX_TAG_CHARS = 40
+# What blogs and FreshRSS call the absence of a category.
+_EMPTY_TAGS = frozenset({"uncategorised", "uncategorized", "senza categoria"})
+
+
+def clean_tags(names: Iterable[str], limit: int = MAX_TAGS) -> tuple[str, ...]:
+    """The first ``limit`` usable tags, without duplicates (ignoring case), placeholders and whole sentences."""
+    tags: dict[str, str] = {}
+    for name in names:
+        # Some WordPress plugins publish the quotes still escaped: "it\'s".
+        tag = normalize_whitespace(name.replace("\\", "")).lstrip("#").strip()
+        key = tag.casefold()
+        if tag and len(tag) <= _MAX_TAG_CHARS and key not in _EMPTY_TAGS:
+            tags.setdefault(key, tag)
+    return tuple(tags.values())[:limit]
 
 
 def embedding_text(title: str, body: str, max_chars: int) -> str:

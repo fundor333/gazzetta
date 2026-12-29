@@ -1,0 +1,105 @@
+# Subjects that articles are tagged with: Italian name | English name | other words that name it (optional).
+# Words in capitals only match in capitals: "AI" is not the Italian "ai".
+intelligenza artificiale | artificial intelligence | AI, IA, LLM, LLMs, ChatGPT, OpenAI, Claude, Anthropic, Gemini, DeepSeek
+programmazione | programming | coding, sviluppatori, developers
+Python | Python
+JavaScript | JavaScript | TypeScript
+PHP | PHP
+Rust | Rust
+Zig | Zig
+Git | Git
+GitHub | GitHub
+open source | open source
+Linux | Linux | Ubuntu, Debian, Fedora, Arch Linux
+macOS | macOS | MacBook
+Windows | Windows
+Android | Android
+iPhone | iPhone | iOS
+homelab | homelab | home lab, Proxmox
+self-hosting | self-hosting | self-hosted, selfhosted
+Docker | Docker | container, containers
+server | servers | server
+reti | networking | network
+DNS | DNS
+sicurezza informatica | cybersecurity | vulnerabilità, vulnerability, exploit, malware, password, passwords
+privacy | privacy
+database | databases | database, SQL, SQLite, PostgreSQL
+web design | web design
+CSS | CSS
+accessibilità | accessibility
+blog | blogging | blog, blogs
+IndieWeb | IndieWeb
+RSS | RSS
+Mastodon | Mastodon | Fediverse, Fediverso
+social network | social networks | social media
+motori di ricerca | search engines | Google, SEO
+automazione | automation
+domotica | home automation | Home Assistant, smart home
+hardware | hardware
+elettronica | electronics | Arduino, ESP32
+batterie | batteries | battery, batteria
+stampa 3D | 3D printing | stampante 3D, 3D printer
+app | apps | app
+carriera | careers | career
+lavoro | work
+startup | startups | startup
+economia | economy
+politica | politics
+diritto | law
+scienza | science
+spazio | space exploration | NASA, astronomia, astronomy
+medicina | medicine
+salute | health
+fitness | fitness | palestra, workout
+psicologia | psychology
+filosofia | philosophy
+linguaggio | language | communication, comunicazione
+scrittura | writing
+libri | books | book, libro
+fumetti | comics | fumetto, comic
+manga | manga | anime
+cinema | cinema | film, movie, movies
+serie TV | TV series
+musica | music
+podcast | podcasts | podcast
+arte | art
+illustrazione | illustration
+fotografia | photography | foto, photos
+architettura | architecture
+storia | history
+musei | museums | museo, museum, mostra, exhibition
+viaggi | travel | viaggio
+Giappone | Japan | Tokyo, Kyoto, Osaka
+trasporti | transport
+aerei | aviation | aereo, plane, airline, Airbus, Boeing
+treni | trains | treno, train
+biciclette | cycling | bici, bike
+automobili | cars | auto, car
+cucina | cooking | ricetta, recipe
+tè | tea
+caffè | coffee
+natura | nature
+animali | animals
+giardinaggio | gardening
+moda | fashion
+sport | sports
+videogiochi | video games | videogioco, video game
+giochi da tavolo | board games | gioco da tavolo, board game, tabellone
+giochi di ruolo | role-playing games | RPG, GDR, D&D, Dungeons
+miniature | miniatures
+mappe | maps
+penne stilografiche | fountain pens | fountain pen, penna stilografica
+inchiostri | inks | ink, inchiostro
+cancelleria | stationery
+quaderni | notebooks | notebook, quaderno
+macchine da scrivere | typewriters | typewriter
+artigianato | crafts
+cosplay | cosplay
+fiere ed eventi | conventions and events | meetup, conference, conferenza
+diario personale | personal diary | weeknotes, weeknote
+bilancio dell'anno | year in review
+produttività | productivity
+famiglia | family
+Natale | Christmas
+scuola | school
+ambiente | environment

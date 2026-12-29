@@ -6,11 +6,12 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from bs4 import BeautifulSoup
 
 from conftest import FIXTURES
 from gazzetta.models import ExampleSource, Polarity
 from gazzetta.sources.appletune import EMPTY_BLOGROLL, fetch_blogroll, fetch_saved_links, parse_saved_link
-from gazzetta.sources.extractor import ArticleExtractor, page_image
+from gazzetta.sources.extractor import ArticleExtractor, PagePreview, page_image, page_tags
 from gazzetta.sources.ghost_blog import fetch_ghost_posts, parse_rss, parse_sitemap
 from gazzetta.sources.hugo_blog import fetch_hugo_posts, parse_search_index, section_of
 
@@ -194,17 +195,41 @@ def test_fetch_ghost_posts_without_sitemap(http: httpx.Client) -> None:
     ],
 )
 def test_page_image(html: str, image: str) -> None:
-    assert page_image(html, "https://a.x/post/") == image
+    assert page_image(BeautifulSoup(html, "lxml"), "https://a.x/post/") == image
 
 
-def test_extractor_fetch_images(http: httpx.Client) -> None:
+@pytest.mark.parametrize(
+    ("html", "tags"),
+    [
+        (
+            (
+                '<meta property="article:tag" content="Angels"><meta property="article:tag" content="angels">'
+                '<meta property="article:tag" content="it\\\'s, #pens"><a rel="tag">Sidebar</a>'
+            ),
+            ("Angels", "it's", "pens"),
+        ),
+        ('<a class="p-category">Food</a><a rel="tag">Other</a>', ("Food",)),
+        ('<a rel="nofollow tag">USB-C</a><a rel="tag">Uncategorized</a>', ("USB-C",)),
+        ('<a rel="tag">Uncategorized</a><meta name="keywords" content="a,b,c,d,e,f">', ("a", "b", "c", "d", "e")),
+        (f'<meta name="keywords" content="{"long " * 20}">', ()),
+        ("<p>No tags</p>", ()),
+    ],
+)
+def test_page_tags(html: str, tags: tuple[str, ...]) -> None:
+    assert page_tags(BeautifulSoup(html, "lxml")) == tags
+
+
+def test_extractor_fetch_previews(http: httpx.Client) -> None:
     with respx.mock() as router:
-        router.get("https://a.example/1").respond(html='<meta property="og:image" content="/1.jpg">')
+        router.get("https://a.example/1").respond(
+            html='<meta property="og:image" content="/1.jpg"><a rel="tag">Pens</a>'
+        )
         router.get("https://a.example/2").respond(html="<p>text</p>")
         router.get("https://b.example/3").respond(503)
         urls = ["https://a.example/1", "https://a.example/2", "https://b.example/3"]
-        images = ArticleExtractor(http, per_host_interval=0).fetch_images(urls)
-    assert images == dict(zip(urls, ["https://a.example/1.jpg", "", None], strict=True))
+        previews = ArticleExtractor(http, per_host_interval=0).fetch_previews(urls)
+    expected = [PagePreview("https://a.example/1.jpg", ("Pens",)), PagePreview(), None]
+    assert previews == dict(zip(urls, expected, strict=True))
 
 
 def test_extractor_fetch_many(http: httpx.Client) -> None:

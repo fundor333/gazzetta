@@ -305,6 +305,7 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | `feed_days` | `7` | Days of picks in `feed.xml`. |
 | `title` | `"Gazzetta"` | Title of the digest, in every channel. |
 | `images` | `true` | Show the preview image of each article. The browser loads it from the article's site; `false` keeps the pages free of outside content. |
+| `max_tags` | `5` | Tags shown for each article, from 0 (none) to 5: those its page declares, then the subjects found in its text; when there are none, the categories of its feed. |
 
 ### `[delivery.freshrss_label]`
 

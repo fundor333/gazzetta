@@ -221,6 +221,11 @@ article). Gazzetta downloads the page once to find the address of the image, whe
 not copied: the browser loads them from the article's site, without sending the address of your page. They are the only
 content loaded from other sites; set `images = false` to leave them out.
 
+Each article also shows up to five tags. They are the ones its page declares (Open Graph, `p-category`, `rel="tag"`
+links or keywords), read in the same download as the image, completed with the subjects found in its text. Those come
+from a fixed vocabulary, compared with the article by the local embedding model, in the language set by `locale`. When
+nothing fits, the categories you gave to its feed are shown. Set `max_tags` to show fewer, or `0` to hide them.
+
 The links between pages are relative, so the site works under any address or path. To make them absolute, set `base_url` to the public URL, here
 `https://your.host/gazzetta/`, and run `gazzetta web` to update the pages already written. The feed needs `base_url` to
 link back to the site.

@@ -147,6 +147,9 @@ feed_days = 7
 title = "Gazzetta"
 # Show the preview image (Open Graph) of each article; your browser loads it from the article's site.
 images = true
+# Tags shown for each article, at most 5: those its page declares, then the subjects found in
+# its text; when there are none, the categories of its feed. 0 hides them.
+max_tags = 5
 
 [delivery.freshrss_label]
 # Tag the picks in FreshRSS; the label is removed after retention_days.

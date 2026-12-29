@@ -30,6 +30,7 @@ tests replace them with fakes. The domain objects in `models.py` are plain datac
 | `config.py` | Settings (pydantic-settings): config file, secrets file, environment, validation. |
 | `models.py` | `Feed`, `Item`, `Example`, `Pick`, `Explanation`. |
 | `storage.py` | SQLite repository and schema migrations. |
+| `topics.py` | Tags generated from the content: the vocabulary of `data/topics.txt` matched by meaning and by name. |
 | `embeddings.py` | The `Embedder` protocol, the fastembed and hashing backends, and the vector cache. |
 | `text.py` | Canonical URLs, HTML and Markdown to text, the text that gets embedded. |
 | `timeutils.py` | UTC timestamps, local days, lenient date parsing. |
@@ -39,7 +40,7 @@ tests replace them with fakes. The domain objects in `models.py` are plain datac
 | `sources/appletune.py` | Saved links and blogroll. |
 | `sources/hugo_blog.py`, `sources/ghost_blog.py` | The owner's posts. |
 | `sources/feed_collection.py` | `feeds.toml`: reading and writing it, OPML import, feed discovery, entries turned into items. |
-| `sources/extractor.py` | Polite page download, text extraction with trafilatura, preview image of a page. |
+| `sources/extractor.py` | Polite page download, text extraction with trafilatura, preview image and tags of a page. |
 | `profile.py` | Example weights, sampled negatives, classifier, nearest neighbours, feed affinity. |
 | `ranking/scoring.py` | The signals and the score. |
 | `ranking/selection.py` | Filters, deduplication, MMR, exploration. |
@@ -63,7 +64,7 @@ append a migration; never edit one that has been released.
 | Table | Content |
 |---|---|
 | `feeds` | FreshRSS subscriptions and the feeds of the collection (ids starting with `gazzetta:feed/`): id, title, feed and site URLs, categories. |
-| `items` | Every item gazzetta has seen, from FreshRSS or the collection (ids starting with `gazzetta:item/`), kept after FreshRSS purges it. For each: URL and canonical URL, title, text (enriched text included), read and star state, labels, whether the page can be extracted, preview image. |
+| `items` | Every item gazzetta has seen, from FreshRSS or the collection (ids starting with `gazzetta:item/`), kept after FreshRSS purges it. For each: URL and canonical URL, title, text (enriched text included), read and star state, labels, whether the page can be extracted, preview image, tags. |
 | `examples` | Labelled examples, one per source and canonical URL: polarity, text, date of the signal. |
 | `embeddings` | The vector cache, keyed by the SHA-256 of model and text. |
 | `picks` | The picks of each day, with score and explanation (JSON). |

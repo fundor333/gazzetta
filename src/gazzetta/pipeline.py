@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -52,6 +52,7 @@ from gazzetta.sources.ghost_blog import fetch_ghost_posts
 from gazzetta.sources.hugo_blog import fetch_hugo_posts
 from gazzetta.storage import Storage
 from gazzetta.timeutils import day_bounds, from_iso, get_zone, local_today, to_iso, utcnow
+from gazzetta.topics import content_tags
 
 logger = logging.getLogger(__name__)
 
@@ -541,7 +542,18 @@ class Gazzetta:
             self.storage,
             self.settings.delivery.web,
             self.zone,
-            find_images=lambda urls: self.extractor().fetch_images(urls),
+            find_previews=lambda urls: self.extractor().fetch_previews(urls),
+            tagger=self._content_tags,
+        )
+
+    def _content_tags(self, items: Sequence[Item]) -> dict[str, tuple[str, ...]]:
+        """Tags generated from the content of ``items``, in the language of the digest."""
+        return content_tags(
+            items,
+            self.embedder,
+            locale=self.settings.locale,
+            max_chars=self.settings.embedding.max_chars,
+            limit=self.settings.delivery.web.max_tags,
         )
 
     def digest(self, day: date, now: datetime | None = None) -> Digest:

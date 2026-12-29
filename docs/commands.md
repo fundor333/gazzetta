@@ -149,7 +149,7 @@ day page.
 |---|---|
 | `-o`, `--open` | Open the front page in the browser, from disk. |
 
-The first time it also downloads the page of every pick to find its image, at one request per second for each site.
+The first time it also downloads the page of every pick to find its image and tags, at one request per second for each site.
 Pages that cannot be read are tried again at the next build.
 
 It exits with 1 when no picks are stored.

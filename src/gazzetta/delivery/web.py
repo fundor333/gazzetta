@@ -19,10 +19,11 @@ from gazzetta import i18n
 from gazzetta.config import WebDeliverySettings
 from gazzetta.delivery.base import DeliveryError, Digest, write_atomic
 from gazzetta.delivery.render import render
-from gazzetta.models import Pick, PickDay
+from gazzetta.models import Item, Pick, PickDay
 from gazzetta.ranking.selection import own_feed_url
+from gazzetta.sources.extractor import PagePreview
 from gazzetta.storage import Storage
-from gazzetta.text import domain_of
+from gazzetta.text import clean_tags, domain_of
 from gazzetta.timeutils import to_iso
 
 # Past editions listed at the bottom of the front page.
@@ -49,8 +50,10 @@ def entry_id(pick: Pick, site_url: str) -> str:
     return f"tag:{authority},{pick.day.isoformat()}:{digest}"
 
 
-# Maps article URLs to their image: "" when there is none, None when the page cannot be read.
-type ImageFinder = Callable[[Sequence[str]], dict[str, str | None]]
+# Maps article URLs to their image and tags, or to None when the page cannot be read.
+type PreviewFinder = Callable[[Sequence[str]], dict[str, PagePreview | None]]
+# Tags generated from the content of the items, by item id.
+type Tagger = Callable[[Sequence[Item]], dict[str, tuple[str, ...]]]
 
 
 class WebDeliverer:
@@ -64,13 +67,16 @@ class WebDeliverer:
         storage: Storage,
         settings: WebDeliverySettings,
         zone: tzinfo,
-        find_images: ImageFinder | None = None,
+        *,
+        find_previews: PreviewFinder | None = None,
+        tagger: Tagger | None = None,
     ) -> None:
         self._output_dir = output_dir
         self._storage = storage
         self._settings = settings
         self._zone = zone
-        self._find_images = find_images
+        self._find_previews = find_previews
+        self._tagger = tagger
 
     @property
     def index_path(self) -> Path:
@@ -119,6 +125,7 @@ class WebDeliverer:
             recent_days=[other for other in days if other != day][:_RECENT_LINKS] if front else [],
             local_day=self._local_day,
             show_images=self._settings.images,
+            tags=self._tags(picks),
         )
 
     def _archive(self, editions: list[PickDay], digest: Digest) -> str:
@@ -146,17 +153,42 @@ class WebDeliverer:
         """Write every page again, e.g. after changing ``base_url`` or upgrading gazzetta."""
         return self._write(digest, everything=True)
 
-    def _look_up_images(self, picks: list[Pick]) -> None:
-        """Find and store the images not looked up yet; pages that could not be read are tried again next time."""
-        missing = [pick.item for pick in picks if pick.item.image_url is None]
-        if not missing or self._find_images is None or not self._settings.images:
+    def _tags(self, picks: list[Pick]) -> dict[str, tuple[str, ...]]:
+        """Tags of each pick by item id.
+
+        Those its page declares, completed with the ones generated from its content. When there are
+        none, the categories the owner gave to its feed.
+        """
+        limit = self._settings.max_tags
+        if not limit:
+            return {pick.item.id: () for pick in picks}
+        feeds = self._storage.feeds()
+        incomplete = [pick.item for pick in picks if len(pick.item.tags or ()) < limit]
+        generated = self._tagger(incomplete) if self._tagger is not None else {}
+        tags: dict[str, tuple[str, ...]] = {}
+        for item in (pick.item for pick in picks):
+            feed = feeds.get(item.feed_id)
+            tags[item.id] = clean_tags((*(item.tags or ()), *generated.get(item.id, ())), limit) or clean_tags(
+                feed.categories if feed else (), limit
+            )
+        return tags
+
+    def _look_up_previews(self, picks: list[Pick]) -> None:
+        """Find and store the images and tags not looked up yet; unreadable pages are tried again next time."""
+        missing = [
+            pick.item
+            for pick in picks
+            if (self._settings.images and pick.item.image_url is None)
+            or (self._settings.max_tags and pick.item.tags is None)
+        ]
+        if not missing or self._find_previews is None:
             return
-        images = self._find_images([item.url for item in missing])
+        previews = self._find_previews([item.url for item in missing])
         for item in missing:
-            image = images.get(item.url)
-            if image is not None:
-                item.image_url = image
-                self._storage.set_item_image(item.id, image)
+            preview = previews.get(item.url)
+            if preview is not None:
+                item.image_url, item.tags = preview.image, preview.tags
+                self._storage.set_item_preview(item.id, preview.image, preview.tags)
 
     def _write(self, digest: Digest, *, everything: bool) -> str:
         editions = {edition.day: edition for edition in self._storage.pick_overview()}
@@ -178,7 +210,7 @@ class WebDeliverer:
         position = days.index(digest.day) if digest.day in days else 0
         changed = set(days if everything else days[max(position - 1, 0) : position + 2])
         stale = [day for day in days if day in changed or not self._day_path(day).exists()]
-        self._look_up_images([pick for day in sorted({*stale, latest}) for pick in picks_of(day)])
+        self._look_up_previews([pick for day in sorted({*stale, latest}) for pick in picks_of(day)])
         for day in stale:
             write_atomic(self._day_path(day), self._edition(day, picks_of(day), digest, days, front=False))
 

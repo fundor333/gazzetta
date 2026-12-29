@@ -50,6 +50,9 @@
     .picture img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--rule); }
     .lead .picture { max-width: 56rem; margin: 0 auto 1.75rem; }
     .stories .picture { margin-bottom: .9rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; color: var(--muted); font-size: .8rem;
+            line-height: 1.35; }
+    .tags li { max-width: 100%; padding: .05rem .5rem; border: 1px solid var(--rule); }
     .why { color: var(--muted); font-size: .9rem; font-style: italic; }
     .why li + li { margin-top: .2rem; }
 
@@ -57,6 +60,7 @@
     .lead h2 { max-width: 24ch; margin: 0 auto .75rem; font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.1;
                letter-spacing: -.012em; text-align: center; }
     .lead .meta { margin-bottom: 1.5rem; text-align: center; }
+    .lead .tags { justify-content: center; margin: -.75rem 0 1.5rem; }
     .lead-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
     .lead .excerpt { columns: 2; column-gap: var(--gap); column-rule: 1px solid var(--rule); }
     .lead .excerpt::first-letter { float: left; margin: .06em .1em 0 0; font: 700 3.9em/.8 var(--display); }
@@ -104,6 +108,7 @@
       .lead-body { gap: 1rem; }
       .lead .why { padding: 0; border: 0; }
       .lead h2, .lead .meta { margin-left: 0; text-align: left; }
+      .lead .tags { justify-content: flex-start; }
       .dateline { justify-content: center; }
       .month li { grid-template-columns: minmax(0, 1fr) auto; }
       .month li .headline { grid-column: 1 / -1; grid-row: 2; }

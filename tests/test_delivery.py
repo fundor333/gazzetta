@@ -23,7 +23,8 @@ from gazzetta.delivery.markdown import MarkdownDeliverer
 from gazzetta.delivery.render import excerpt, markdown_escape, markdown_url, plain
 from gazzetta.delivery.telegram import TelegramDeliverer, pack_messages
 from gazzetta.delivery.web import FALLBACK_FEED_ID, WebDeliverer, entry_id, entry_timestamp
-from gazzetta.models import ExampleSource, Explanation, Item, Pick
+from gazzetta.models import ExampleSource, Explanation, Feed, Item, Pick
+from gazzetta.sources.extractor import PagePreview
 from gazzetta.sources.feed_collection import ITEM_ID_PREFIX
 from gazzetta.sources.freshrss import FreshRSSClient
 from gazzetta.storage import Storage
@@ -214,11 +215,11 @@ def test_web_article_links_and_images(tmp_path: Path, storage: Storage, make_ite
     first, second, third = (pick.item.url for pick in storage.picks_for_day(DAY))
     asked: list[list[str]] = []
 
-    def find_images(urls: Sequence[str]) -> dict[str, str | None]:
+    def find_previews(urls: Sequence[str]) -> dict[str, PagePreview | None]:
         asked.append(list(urls))
-        return {first: "https://cdn.example/1.jpg?a=1&b=2", second: "", third: None}
+        return {first: PagePreview("https://cdn.example/1.jpg?a=1&b=2"), second: PagePreview(), third: None}
 
-    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(enabled=True), ZONE, find_images)
+    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(enabled=True), ZONE, find_previews=find_previews)
     web.deliver(make_digest(storage.picks_for_day(DAY)))
     page = BeautifulSoup((tmp_path / "index.html").read_text(encoding="utf-8"), "lxml")
     assert [img["src"] for img in page.select("img")] == ["https://cdn.example/1.jpg?a=1&b=2"]
@@ -230,10 +231,48 @@ def test_web_article_links_and_images(tmp_path: Path, storage: Storage, make_ite
     web.deliver(make_digest(storage.picks_for_day(DAY)))
     assert asked == [[first, second, third], [third]]  # only the page that could not be read is tried again
 
-    plain_web = WebDeliverer(tmp_path, storage, WebDeliverySettings(images=False), ZONE, find_images)
+    plain_web = WebDeliverer(
+        tmp_path, storage, WebDeliverySettings(images=False, max_tags=0), ZONE, find_previews=find_previews
+    )
     plain_web.deliver(make_digest(storage.picks_for_day(DAY)))
     assert "<img" not in (tmp_path / "index.html").read_text(encoding="utf-8")
     assert len(asked) == 2
+
+
+def test_web_tags(tmp_path: Path, storage: Storage, make_item) -> None:
+    storage.upsert_feeds([Feed(id="feed/1", title="One", categories=("Senza categoria", "Photography"))], NOW)
+    picks = make_picks(make_item)
+    picks[2].item.feed_id = "feed/unknown"
+    store(storage, picks)
+    declared = ("<b>Pens</b>", "Ink", "Paper", "Tokyo", "Shops")
+
+    def find_previews(urls: Sequence[str]) -> dict[str, PagePreview | None]:
+        return {url: PagePreview(tags=declared if url == picks[0].item.url else ()) for url in urls}
+
+    def shown(settings: WebDeliverySettings) -> list[list[str]]:
+        web = WebDeliverer(tmp_path, storage, settings, ZONE, find_previews=find_previews)
+        web.deliver(make_digest(storage.picks_for_day(DAY)))
+        page = BeautifulSoup((tmp_path / "index.html").read_text(encoding="utf-8"), "lxml")
+        return [[tag.get_text() for tag in story.select(".tags li")] for story in page.select(".story")]
+
+    assert shown(WebDeliverySettings()) == [list(declared), ["Photography"], []]
+    assert storage.picks_for_day(DAY)[0].item.tags == declared
+    assert shown(WebDeliverySettings(max_tags=2)) == [["<b>Pens</b>", "Ink"], ["Photography"], []]
+    assert shown(WebDeliverySettings(max_tags=0)) == [[], [], []]
+
+
+def test_web_tags_from_the_content(tmp_path: Path, storage: Storage, make_item) -> None:
+    storage.upsert_feeds([Feed(id="feed/1", title="One", categories=("Photography",))], NOW)
+    picks = make_picks(make_item)
+    store(storage, picks)
+    ids = [pick.item.id for pick in picks]
+    storage.set_item_preview(ids[0], "", ("Pens", "a", "b", "c"))
+    generated = {ids[0]: ("pens", "inks", "paper"), ids[1]: ("inks",), ids[2]: ()}
+    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(), ZONE, tagger=lambda items: generated)
+    web.deliver(make_digest(storage.picks_for_day(DAY)))
+    page = BeautifulSoup((tmp_path / "index.html").read_text(encoding="utf-8"), "lxml")
+    shown = [[tag.get_text() for tag in story.select(".tags li")] for story in page.select(".story")]
+    assert shown == [["Pens", "a", "b", "c", "inks"], ["inks"], ["Photography"]]
 
 
 def test_web_without_stored_days(tmp_path: Path, storage: Storage, make_item) -> None:

@@ -21,6 +21,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
+from gazzetta.text import MAX_TAGS
+
 DEFAULT_CONFIG_PATH = Path("~/.config/gazzetta/config.toml")
 CONFIG_ENV_VAR = "GAZZETTA_CONFIG"
 SECRETS_FILE_NAME = "secrets.toml"
@@ -203,6 +205,8 @@ class WebDeliverySettings(_Section):
     title: str = "Gazzetta"
     images: bool = True
     """Show the preview image of each article, which the browser loads from the article's site."""
+    max_tags: int = Field(default=MAX_TAGS, ge=0, le=MAX_TAGS)
+    """Tags shown for each article; 0 hides them."""
 
 
 class FreshRSSLabelDeliverySettings(_Section):
