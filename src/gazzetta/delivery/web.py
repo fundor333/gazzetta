@@ -7,6 +7,7 @@ the links between pages are relative unless ``delivery.web.base_url`` is set.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta, tzinfo
 from itertools import groupby
 from pathlib import Path
@@ -48,16 +49,28 @@ def entry_id(pick: Pick, site_url: str) -> str:
     return f"tag:{authority},{pick.day.isoformat()}:{digest}"
 
 
+# Maps article URLs to their image: "" when there is none, None when the page cannot be read.
+type ImageFinder = Callable[[Sequence[str]], dict[str, str | None]]
+
+
 class WebDeliverer:
     """Write ``index.html``, ``archive/index.html``, ``archive/YYYY-MM-DD.html`` and ``feed.xml``."""
 
     name = "web"
 
-    def __init__(self, output_dir: Path, storage: Storage, settings: WebDeliverySettings, zone: tzinfo) -> None:
+    def __init__(
+        self,
+        output_dir: Path,
+        storage: Storage,
+        settings: WebDeliverySettings,
+        zone: tzinfo,
+        find_images: ImageFinder | None = None,
+    ) -> None:
         self._output_dir = output_dir
         self._storage = storage
         self._settings = settings
         self._zone = zone
+        self._find_images = find_images
 
     @property
     def index_path(self) -> Path:
@@ -105,6 +118,7 @@ class WebDeliverer:
             older=days[position + 1] if position + 1 < len(days) else None,
             recent_days=[other for other in days if other != day][:_RECENT_LINKS] if front else [],
             local_day=self._local_day,
+            show_images=self._settings.images,
         )
 
     def _archive(self, editions: list[PickDay], digest: Digest) -> str:
@@ -132,6 +146,18 @@ class WebDeliverer:
         """Write every page again, e.g. after changing ``base_url`` or upgrading gazzetta."""
         return self._write(digest, everything=True)
 
+    def _look_up_images(self, picks: list[Pick]) -> None:
+        """Find and store the images not looked up yet; pages that could not be read are tried again next time."""
+        missing = [pick.item for pick in picks if pick.item.image_url is None]
+        if not missing or self._find_images is None or not self._settings.images:
+            return
+        images = self._find_images([item.url for item in missing])
+        for item in missing:
+            image = images.get(item.url)
+            if image is not None:
+                item.image_url = image
+                self._storage.set_item_image(item.id, image)
+
     def _write(self, digest: Digest, *, everything: bool) -> str:
         editions = {edition.day: edition for edition in self._storage.pick_overview()}
         if digest.picks and digest.day not in editions:
@@ -151,11 +177,10 @@ class WebDeliverer:
         # The neighbours of the day link to it.
         position = days.index(digest.day) if digest.day in days else 0
         changed = set(days if everything else days[max(position - 1, 0) : position + 2])
-        written = 0
-        for day in days:
-            if day in changed or not self._day_path(day).exists():
-                write_atomic(self._day_path(day), self._edition(day, picks_of(day), digest, days, front=False))
-                written += 1
+        stale = [day for day in days if day in changed or not self._day_path(day).exists()]
+        self._look_up_images([pick for day in sorted({*stale, latest}) for pick in picks_of(day)])
+        for day in stale:
+            write_atomic(self._day_path(day), self._edition(day, picks_of(day), digest, days, front=False))
 
         archive = self._archive([editions[day] for day in days], digest)
         write_atomic(self._output_dir / "archive" / "index.html", archive)
@@ -164,7 +189,7 @@ class WebDeliverer:
         first = latest - timedelta(days=self._settings.feed_days - 1)
         feed_picks = [pick for day in days if first <= day for pick in picks_of(day)]
         write_atomic(self._output_dir / "feed.xml", self._feed(feed_picks, digest))
-        return f"{written + 3} files in {self._output_dir}"
+        return f"{len(stale) + 3} files in {self._output_dir}"
 
     def _feed(self, picks: list[Pick], digest: Digest) -> str:
         site_url = self._settings.base_url.rstrip("/")

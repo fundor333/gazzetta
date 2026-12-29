@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 - Check in doctor that the bot can post in the Telegram chat
 - Add a reset command and catch up the days the daily run missed
 - Lay out the web pages as a newspaper with a full archive and add the web command
+- Show the preview image of each article and open articles in a new tab
 
 ### 🧰 Improvements
 

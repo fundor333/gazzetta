@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -207,6 +207,33 @@ def test_web_updates_the_neighbours_only(tmp_path: Path, storage: Storage, make_
     assert oldest.read_text() == "old layout"
     web.rebuild(digest)
     assert "../archive/2026-12-20.html" in local_links(oldest)
+
+
+def test_web_article_links_and_images(tmp_path: Path, storage: Storage, make_item) -> None:
+    store(storage, make_picks(make_item))
+    first, second, third = (pick.item.url for pick in storage.picks_for_day(DAY))
+    asked: list[list[str]] = []
+
+    def find_images(urls: Sequence[str]) -> dict[str, str | None]:
+        asked.append(list(urls))
+        return {first: "https://cdn.example/1.jpg?a=1&b=2", second: "", third: None}
+
+    web = WebDeliverer(tmp_path, storage, WebDeliverySettings(enabled=True), ZONE, find_images)
+    web.deliver(make_digest(storage.picks_for_day(DAY)))
+    page = BeautifulSoup((tmp_path / "index.html").read_text(encoding="utf-8"), "lxml")
+    assert [img["src"] for img in page.select("img")] == ["https://cdn.example/1.jpg?a=1&b=2"]
+    article_links = page.select(".story a")
+    assert len(article_links) == 4  # three titles and a picture
+    assert all(link["target"] == "_blank" for link in article_links)
+    assert not page.select(".masthead a[target], .recent a[target]")
+
+    web.deliver(make_digest(storage.picks_for_day(DAY)))
+    assert asked == [[first, second, third], [third]]  # only the page that could not be read is tried again
+
+    plain_web = WebDeliverer(tmp_path, storage, WebDeliverySettings(images=False), ZONE, find_images)
+    plain_web.deliver(make_digest(storage.picks_for_day(DAY)))
+    assert "<img" not in (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert len(asked) == 2
 
 
 def test_web_without_stored_days(tmp_path: Path, storage: Storage, make_item) -> None:

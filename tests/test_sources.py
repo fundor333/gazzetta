@@ -10,7 +10,7 @@ import respx
 from conftest import FIXTURES
 from gazzetta.models import ExampleSource, Polarity
 from gazzetta.sources.appletune import EMPTY_BLOGROLL, fetch_blogroll, fetch_saved_links, parse_saved_link
-from gazzetta.sources.extractor import ArticleExtractor
+from gazzetta.sources.extractor import ArticleExtractor, page_image
 from gazzetta.sources.ghost_blog import fetch_ghost_posts, parse_rss, parse_sitemap
 from gazzetta.sources.hugo_blog import fetch_hugo_posts, parse_search_index, section_of
 
@@ -172,6 +172,41 @@ def test_fetch_ghost_posts_without_sitemap(http: httpx.Client) -> None:
 
 
 # ---------------------------------------------------------------------------- extractor
+@pytest.mark.parametrize(
+    ("html", "image"),
+    [
+        (
+            '<meta name="twitter:image" content="/t.jpg"><meta property="og:image" content="/o.jpg">',
+            "https://a.x/o.jpg",
+        ),
+        ('<meta name="twitter:image" content="https://cdn.x/t.jpg">', "https://cdn.x/t.jpg"),
+        ('<meta property="og:image" content=""><link rel="image_src" href="i.png">', "https://a.x/post/i.png"),
+        (
+            (
+                '<img src="/site.jpg"><article><img src="/avatar.png"><img src="/dot.gif" width="1">'
+                '<img src="data:image/png;base64,AA"><img src="photo.jpg" width="800"></article>'
+            ),
+            "https://a.x/post/photo.jpg",
+        ),
+        ('<meta property="og:image" content="javascript:alert(1)">', ""),
+        ('<meta property="og:image" content="http://[bad">', ""),
+        ("<p>No images</p>", ""),
+    ],
+)
+def test_page_image(html: str, image: str) -> None:
+    assert page_image(html, "https://a.x/post/") == image
+
+
+def test_extractor_fetch_images(http: httpx.Client) -> None:
+    with respx.mock() as router:
+        router.get("https://a.example/1").respond(html='<meta property="og:image" content="/1.jpg">')
+        router.get("https://a.example/2").respond(html="<p>text</p>")
+        router.get("https://b.example/3").respond(503)
+        urls = ["https://a.example/1", "https://a.example/2", "https://b.example/3"]
+        images = ArticleExtractor(http, per_host_interval=0).fetch_images(urls)
+    assert images == dict(zip(urls, ["https://a.example/1.jpg", "", None], strict=True))
+
+
 def test_extractor_fetch_many(http: httpx.Client) -> None:
     extractor = ArticleExtractor(http, per_host_interval=0, workers=2)
     html = (FIXTURES / "article.html").read_text()

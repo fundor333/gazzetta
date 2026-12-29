@@ -131,8 +131,14 @@ The output has four parts:
 - `archive/YYYY-MM-DD.html` is the page of one day, with links to the previous and next editions;
 - `feed.xml` holds the last `feed_days` days.
 
-The pages follow the light or dark theme of the system and load nothing from other sites. The links between them are
-relative, so the site works under any address or path. To make them absolute, set `base_url` to the public URL, here
+The pages follow the light or dark theme of the system. Articles open in a new tab.
+
+Each article shows the preview image its page declares (Open Graph, then Twitter card, then the first picture of the
+article). Gazzetta downloads the page once to find the address of the image, when it writes the web pages. Images are
+not copied: the browser loads them from the article's site, without sending the address of your page. They are the only
+content loaded from other sites; set `images = false` to leave them out.
+
+The links between pages are relative, so the site works under any address or path. To make them absolute, set `base_url` to the public URL, here
 `https://your.host/gazzetta/`, and run `gazzetta web` to update the pages already written. The feed needs `base_url` to
 link back to the site.
 

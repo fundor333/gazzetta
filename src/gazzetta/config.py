@@ -201,6 +201,8 @@ class WebDeliverySettings(_Section):
     """
     feed_days: int = Field(default=7, ge=1)
     title: str = "Gazzetta"
+    images: bool = True
+    """Show the preview image of each article, which the browser loads from the article's site."""
 
 
 class FreshRSSLabelDeliverySettings(_Section):

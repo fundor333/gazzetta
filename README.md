@@ -157,7 +157,7 @@ configuration error.
 | Channel | Setting | What you get |
 |---|---|---|
 | Markdown | `delivery.markdown` (on) | `output_dir/archive/YYYY-MM-DD.md` |
-| Web | `delivery.web` | a newspaper-like front page (`index.html`), a page per day and the full archive in `archive/`, and `feed.xml` (Atom, last 7 days) in `output_dir` |
+| Web | `delivery.web` | a newspaper-like front page with images (`index.html`), a page per day and the full archive in `archive/`, and `feed.xml` (Atom, last 7 days) in `output_dir` |
 | FreshRSS label | `delivery.freshrss_label` | the picks tagged "Gazzetta" in FreshRSS; the tag goes away after 7 days |
 | Telegram | `delivery.telegram` | one message with titles, links and reasons |
 

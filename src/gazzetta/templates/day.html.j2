@@ -2,6 +2,12 @@
 {% macro meta(pick) %}
 <p class="meta">{% if pick.exploration %}<strong>{{ t("exploration_badge") | capitalize }}</strong> · {% endif %}{% if pick.item.feed_title %}{{ pick.item.feed_title }} · {% endif %}{% set author = pick.item.author | plain %}{% if author and author != pick.item.feed_title %}{{ author }} · {% endif %}{{ format_day(local_day(pick.item.published_at)) }}</p>
 {% endmacro %}
+{% macro link(pick) %}<a href="{{ pick.item.url }}" target="_blank" rel="noopener noreferrer">{{ pick.item.title or pick.item.url }}</a>{% endmacro %}
+{% macro picture(pick, lazy=true) %}
+{% if show_images and pick.item.image_url %}
+<a class="picture" href="{{ pick.item.url }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img src="{{ pick.item.image_url }}" alt=""{% if lazy %} loading="lazy"{% endif %} decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>
+{% endif %}
+{% endmacro %}
 {% macro why(pick) %}
 <ul class="why" aria-label="{{ t("why") }}">
 {% for line in explain(pick) %}
@@ -13,8 +19,9 @@
 {% if picks %}
 {% set lead = picks[0] %}
 <article class="story lead">
-  <h2><a href="{{ lead.item.url }}">{{ lead.item.title or lead.item.url }}</a></h2>
+  <h2>{{ link(lead) }}</h2>
   {{ meta(lead) }}
+  {{ picture(lead, lazy=false) }}
   <div class="lead-body">
 {% if lead.item.content_text %}
     <p class="excerpt">{{ lead.item | excerpt(900) }}</p>
@@ -26,7 +33,8 @@
 <div class="stories">
 {% for pick in picks[1:] %}
   <article class="story">
-    <h3><a href="{{ pick.item.url }}">{{ pick.item.title or pick.item.url }}</a></h3>
+    {{ picture(pick) }}
+    <h3>{{ link(pick) }}</h3>
     {{ meta(pick) }}
 {% if pick.item.content_text %}
     <p class="excerpt">{{ pick.item | excerpt(240) }}</p>

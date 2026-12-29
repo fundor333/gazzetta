@@ -304,6 +304,7 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | `base_url` | `""` | Public URL where `output_dir` is served. When empty, the links between pages are relative and work at any address; when set, they are absolute. It also gives the feed its link to the site, and lets gazzetta recognise its own feed if you subscribe to it. Run [`gazzetta web`](commands.md#gazzetta-web) after changing it. |
 | `feed_days` | `7` | Days of picks in `feed.xml`. |
 | `title` | `"Gazzetta"` | Title of the digest, in every channel. |
+| `images` | `true` | Show the preview image of each article. The browser loads it from the article's site; `false` keeps the pages free of outside content. |
 
 ### `[delivery.freshrss_label]`
 

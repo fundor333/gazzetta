@@ -528,12 +528,21 @@ class Gazzetta:
         if delivery.markdown.enabled:
             channels.append(MarkdownDeliverer(output))
         if delivery.web.enabled:
-            channels.append(WebDeliverer(output, self.storage, delivery.web, self.zone))
+            channels.append(self._web_deliverer())
         if delivery.freshrss_label.enabled:
             channels.append(FreshRSSLabelDeliverer(self.freshrss, self.storage, delivery.freshrss_label))
         if delivery.telegram.enabled:
             channels.append(TelegramDeliverer(self.http, delivery.telegram))
         return channels
+
+    def _web_deliverer(self) -> WebDeliverer:
+        return WebDeliverer(
+            self.settings.resolved_output_dir,
+            self.storage,
+            self.settings.delivery.web,
+            self.zone,
+            find_images=lambda urls: self.extractor().fetch_images(urls),
+        )
 
     def digest(self, day: date, now: datetime | None = None) -> Digest:
         """The stored picks of ``day`` as a digest."""
@@ -569,7 +578,7 @@ class Gazzetta:
         now = now or utcnow()
         days = self.storage.pick_days(limit=1)
         digest = self.digest(days[0] if days else local_today(self.zone, now), now)
-        web = WebDeliverer(self.settings.resolved_output_dir, self.storage, self.settings.delivery.web, self.zone)
+        web = self._web_deliverer()
         return web.rebuild(digest), web.index_path
 
     # ------------------------------------------------------------------ reset

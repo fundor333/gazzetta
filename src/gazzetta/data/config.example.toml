@@ -145,6 +145,8 @@ enabled = false
 base_url = ""
 feed_days = 7
 title = "Gazzetta"
+# Show the preview image (Open Graph) of each article; your browser loads it from the article's site.
+images = true
 
 [delivery.freshrss_label]
 # Tag the picks in FreshRSS; the label is removed after retention_days.

@@ -102,6 +102,7 @@ MIGRATIONS: tuple[str, ...] = (
         value  TEXT NOT NULL
     );
     """,
+    "ALTER TABLE items ADD COLUMN image_url TEXT;",
 )
 
 _TABLES = ("picks", "deliveries", "items", "feeds", "examples", "embeddings", "state")
@@ -167,6 +168,7 @@ def _row_to_item(row: sqlite3.Row) -> Item:
         labels=tuple(json.loads(row["labels"])),
         enriched=bool(row["enriched"]),
         extractable=None if extractable is None else bool(extractable),
+        image_url=row["image_url"],
     )
 
 
@@ -369,6 +371,11 @@ class Storage:
         """Remember whether the article page could be extracted."""
         with self._conn:
             self._conn.execute("UPDATE items SET extractable = ? WHERE id = ?", (int(extractable), item_id))
+
+    def set_item_image(self, item_id: str, image_url: str) -> None:
+        """Remember the representative image of the article (empty when it has none)."""
+        with self._conn:
+            self._conn.execute("UPDATE items SET image_url = ? WHERE id = ?", (image_url, item_id))
 
     def item_stats(self) -> tuple[int, datetime | None, datetime | None]:
         """Return the item count and the oldest and newest crawl times."""

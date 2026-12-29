@@ -50,6 +50,8 @@ class Item:
     """True once the full article text replaced the feed excerpt."""
     extractable: bool | None = None
     """Whether the article page could be turned into clean text (``None`` when never tried)."""
+    image_url: str | None = None
+    """Representative image of the page: empty when it has none, ``None`` when not looked up yet."""
 
 
 class Polarity(IntEnum):

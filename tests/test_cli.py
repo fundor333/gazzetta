@@ -157,6 +157,7 @@ def test_run_catches_up_missed_days(populated: Path) -> None:
 
 
 def test_web_command(populated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GAZZETTA_DELIVERY__WEB__IMAGES", "false")  # no page downloads
     empty = invoke("--config", str(populated), "web")
     assert empty.exit_code == EXIT_PARTIAL
     assert "no picks" in empty.output
