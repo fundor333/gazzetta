@@ -30,6 +30,7 @@ All notable changes to this project will be documented in this file.
 - Show the preview image of each article and open articles in a new tab
 - Add scripts to run gazzetta in an LXC container on Proxmox
 - Tag the articles in the web pages, up to five each
+- Add make push-config to copy the local config to the LXC container
 
 ### 🧰 Improvements
 

@@ -172,6 +172,17 @@ read.
 **Change the time**: `GAZZETTA_TIME=07:00 bash /root/install.sh`. **Update gazzetta**: `bash /root/install.sh`, which
 keeps the time, the config and the data.
 
+**Edit the config on your computer.** `make push-config`, in a checkout of the repository, copies `config.toml` and
+`feeds.toml` from `~/.config/gazzetta/` to the container. It shows the differences and asks before replacing the files,
+keeps the old ones in `/etc/gazzetta/backup-<date>/`, then runs `gazzetta doctor`. The files are replaced, not merged:
+what you changed only in the container is lost.
+
+```sh
+make push-config                                 # the container called gazzetta on root@proxmox
+make push-config SECRETS=1                       # secrets.toml too, without printing it
+make push-config PROXMOX=root@192.168.1.10 CTID=107
+```
+
 **Move an existing install.** Stop the daily run on the old machine first: two installs would each send their own picks to
 Telegram and FreshRSS. Then, on the old machine:
 

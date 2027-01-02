@@ -74,6 +74,10 @@ build: ## Build the wheel and the source distribution
 docker-build: ## Build the Docker image
 	@docker build -t gazzetta:$$(uv version --short) -t gazzetta:latest .
 
+.PHONY: push-config
+push-config: ## Copy the local config to the LXC container, after showing the changes (SECRETS=1: secrets too)
+	@bash deploy/lxc/push-config.sh
+
 .PHONY: docs
 docs: ## Preview the documentation site at http://localhost:8000
 	@uv run --only-group docs zensical serve

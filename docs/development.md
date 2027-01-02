@@ -38,6 +38,7 @@ other command works the same way: `uv run --env-file=.env gazzetta sync`.
 | `update` | Upgrade the locked dependencies and the hooks. |
 | `build` | Build the wheel and the source distribution. |
 | `docker-build` | Build the image, tagged with the version and `latest`. |
+| `push-config` | Copy the local config to the LXC container, after showing the changes (see [Deployment](deployment.md)). |
 | `docs` | Preview the documentation site at <http://localhost:8000>, rebuilt on every change. |
 | `docs-build` | Build the documentation site into `site/`, failing on warnings. |
 | `patch`, `minor`, `major` | Bump the version with `uv version --bump`. |
